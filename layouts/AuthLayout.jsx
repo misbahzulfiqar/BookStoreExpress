@@ -4,7 +4,10 @@ import "./applayout/styles/styles.css";
 
 const AuthLayout = () => {
   return (
-    <div className="w-full h-full flex justify-center items-center">
+    <div
+      className="w-full min-h-screen flex justify-center items-center"
+      style={{ backgroundColor: "#f5eee6" }}
+    >
       <Outlet />
     </div>
   );

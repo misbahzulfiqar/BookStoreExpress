@@ -92,22 +92,10 @@ const handleCoverUpload = (e) => {
       isPublic: formData.isPublic || false,
     };
 
-
-      console.log("Sending to Appwrite:", bookData);
-
-
-      console.log('Submitting book:', { 
-        bookData, 
+      await dispatch(createBook({
+        bookData,
         pdfFile,
-        hasCover: !!formData.coverImageId,
-        coverImageId: formData.coverImageId,
-        isPublic: formData.isPublic ?? false,
-      });
-
-      await dispatch(createBook({ 
-        bookData, 
-        pdfFile,
-        coverImageFile
+        coverFile: coverImageFile
       })).unwrap();
 
       setFormData({

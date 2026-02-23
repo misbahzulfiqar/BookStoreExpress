@@ -18,7 +18,7 @@ const authSlice = createSlice({
       state.status = false;
       state.userData = null;
     },
-    // Restore user from existing Appwrite session (e.g. after page refresh)
+    // Restore user from backend session (e.g. after page refresh)
     setAuthFromSession: (state, action) => {
       state.userData = action.payload;
       state.status = !!action.payload;

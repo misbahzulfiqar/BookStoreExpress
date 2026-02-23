@@ -2,12 +2,18 @@ import React from 'react';
 import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { logout as authLogout } from '../store/authSlices';
+import authApi from '../services/authApi';
 
 function LogoutBtn() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const logoutHandler = () => {
+  const logoutHandler = async () => {
+    try {
+      await authApi.logout();
+    } catch (err) {
+      console.error('Logout API error:', err);
+    }
     dispatch(authLogout());
     navigate('/auth/login');
   };

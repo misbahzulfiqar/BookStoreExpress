@@ -1,91 +1,54 @@
 /**
- * Frontend-only in-memory book service. No backend/Appwrite.
- * Data is lost on page refresh.
+ * Book service – uses backend (MongoDB + Cloudinary).
+ * All data is persisted.
  */
 
-let books = [];
-
-function uniqueId() {
-  return 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
-}
+import bookApi from "../../services/bookApi.js";
 
 function addUrlsToBook(book) {
   if (!book) return book;
   return {
     ...book,
-    coverImageUrl: book.coverImageId || null,
-    pdfUrl: book.pdfFileId || null,
+    coverImageUrl: book.coverImageUrl || book.coverImage || book.coverImageId || null,
+    pdfUrl: book.pdfUrl || book.pdfFile || book.pdfFileId || null,
   };
 }
 
 async function getUserBooks() {
-  return {
-    documents: books.map(addUrlsToBook),
-  };
+  return bookApi.getUserBooks();
 }
 
 async function getPublicBooks() {
-  return {
-    documents: books.filter((b) => b.isPublic).map(addUrlsToBook),
-  };
+  return bookApi.getPublicBooks();
 }
 
 async function createBook(bookData, pdfFile, coverFile = null) {
-  const pdfFileId = pdfFile ? URL.createObjectURL(pdfFile) : null;
-  let coverImageId = null;
-  if (coverFile) {
-    coverImageId = URL.createObjectURL(coverFile);
-  } else if (bookData.coverImageId) {
-    coverImageId = bookData.coverImageId;
-  }
-
-  const newBook = {
-    $id: uniqueId(),
-    title: bookData.title || '',
-    author: bookData.author || '',
-    description: bookData.description || '',
-    status: bookData.status || 'want-to-read',
-    pagesRead: String(bookData.pagesRead ?? '0'),
-    totalPages: String(bookData.totalPages ?? '0'),
-    rating: Number(bookData.rating ?? 0),
-    pdfFileId,
-    coverImageId,
-    lastReadPage: 0,
-    isPublic: bookData.isPublic !== undefined ? Boolean(bookData.isPublic) : false,
-  };
-
-  books.push(newBook);
-  return addUrlsToBook({ ...newBook });
+  const data = await bookApi.createBook(bookData, pdfFile, coverFile);
+  return addUrlsToBook(data);
 }
 
 async function updateBook(bookId, updates) {
-  const index = books.findIndex((b) => b.$id === bookId);
-  if (index === -1) throw new Error('Book not found');
-  books[index] = { ...books[index], ...updates };
-  return addUrlsToBook(books[index]);
+  const data = await bookApi.updateBook(bookId, updates);
+  return addUrlsToBook(data);
 }
 
 async function updateCoverImage(bookId, coverFile) {
-  const coverImageId = URL.createObjectURL(coverFile);
-  return updateBook(bookId, { coverImageId });
+  const data = await bookApi.updateCoverImage(bookId, coverFile);
+  return addUrlsToBook(data);
 }
 
 async function deleteBook(bookId) {
-  const book = books.find((b) => b.$id === bookId);
-  if (book) {
-    if (book.pdfFileId && book.pdfFileId.startsWith('blob:')) {
-      URL.revokeObjectURL(book.pdfFileId);
-    }
-    if (book.coverImageId && book.coverImageId.startsWith('blob:')) {
-      URL.revokeObjectURL(book.coverImageId);
-    }
-    books = books.filter((b) => b.$id !== bookId);
-  }
+  await bookApi.deleteBook(bookId);
 }
 
 async function getBookById(bookId) {
-  const book = books.find((b) => b.$id === bookId);
-  return book ? addUrlsToBook(book) : null;
+  try {
+    const data = await bookApi.getBookById(bookId);
+    return data ? addUrlsToBook(data) : null;
+  } catch {
+    const data = await bookApi.getBookByIdPublic(bookId);
+    return data ? addUrlsToBook(data) : null;
+  }
 }
 
 function getPdfUrl(fileId) {
@@ -97,9 +60,8 @@ function getCoverImageUrl(fileId) {
 }
 
 async function updateReadingProgress(bookId, lastReadPage) {
-  return updateBook(bookId, {
-    lastReadPage: Number(lastReadPage) || 0,
-  });
+  const data = await bookApi.updateReadingProgress(bookId, lastReadPage);
+  return addUrlsToBook(data);
 }
 
 export default {

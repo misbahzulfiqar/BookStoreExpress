@@ -1,17 +1,36 @@
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import { setAuthFromSession } from "../store/authSlices";
+import authApi from "../services/authApi";
 
-/**
- * Frontend-only: no backend. Mark auth as checked (no user by default) so app can render.
- */
 export default function AuthInit({ children }) {
   const dispatch = useDispatch();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    dispatch(setAuthFromSession(null));
-    setReady(true);
+    let cancelled = false;
+
+    async function checkSession() {
+      try {
+        const user = await authApi.getCurrentUser();
+        if (!cancelled) {
+          dispatch(setAuthFromSession(user ?? null));
+        }
+      } catch {
+        if (!cancelled) {
+          dispatch(setAuthFromSession(null));
+        }
+      } finally {
+        if (!cancelled) {
+          setReady(true);
+        }
+      }
+    }
+
+    checkSession();
+    return () => {
+      cancelled = true;
+    };
   }, [dispatch]);
 
   if (!ready) {

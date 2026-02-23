@@ -1,111 +1,147 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import Input from '../components/input';
-import Button from '../components/button';
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import authApi from "../services/authApi";
 
 function Signup() {
   const navigate = useNavigate();
-  
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const [error, setError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
-
-  const signupHandler = async (data) => {
-    setError('');
-    setSuccessMessage('');
-    setSuccessMessage(`Demo: Account created for ${data.email}. You can now log in.`);
-    setTimeout(() => navigate('/auth/login'), 2500);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccessMessage("");
+    if (!name.trim()) {
+      setError("Full name is required");
+      return;
+    }
+    if (!email.trim()) {
+      setError("Email is required");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
+    setLoading(true);
+    try {
+      const username = (email.split("@")[0] || name.replace(/\s/g, "") || "user")
+        .toLowerCase()
+        .slice(0, 30);
+      await authApi.register({
+        fullName: name.trim(),
+        email: email.trim(),
+        username,
+        password,
+      });
+      setSuccessMessage("Account created! Redirecting to login...");
+      setTimeout(() => navigate("/auth/login"), 2000);
+    } catch (err) {
+      setError(err.message || "Sign up failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
+  const layout = {
+    minHeight: "100vh",
+    width: "100%",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#f5eee6",
+    padding: "20px",
+  };
+  const card = {
+    width: "100%",
+    maxWidth: "400px",
+    background: "white",
+    borderRadius: "12px",
+    padding: "32px",
+    boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
+  };
+  const title = { fontSize: "24px", fontWeight: 600, marginBottom: "8px", color: "#4b3a2a" };
+  const subtitle = { fontSize: "14px", color: "#6f4e37", marginBottom: "20px" };
+  const link = { color: "#2563eb", cursor: "pointer", textDecoration: "underline" };
+  const inputStyle = {
+    width: "100%",
+    padding: "12px",
+    fontSize: "14px",
+    borderRadius: "8px",
+    border: "1px solid #6f4e37",
+    marginBottom: "12px",
+    boxSizing: "border-box",
+  };
+  const labelStyle = { display: "block", marginBottom: "4px", fontSize: "14px", fontWeight: 500, color: "#4b3a2a" };
+  const btn = {
+    width: "100%",
+    padding: "12px",
+    fontSize: "16px",
+    fontWeight: 600,
+    background: "#6f4e37",
+    color: "white",
+    border: "none",
+    borderRadius: "8px",
+    cursor: "pointer",
+    marginTop: "8px",
+  };
+  const errStyle = { color: "#dc2626", fontSize: "14px", marginBottom: "12px" };
+  const successStyle = { background: "#dcfce7", color: "#166534", padding: "12px", borderRadius: "8px", fontSize: "14px", marginBottom: "12px" };
+
   return (
-    <div className="auth-container">
-      <div className="auth-overlay"></div>
-
-      <div className="auth-card">
-        <h2 className="auth-title">Create Account</h2>
-
-        <p className="auth-subtitle">
-          Already have an account?{' '}
-          <span
-            className="auth-link"
-            style={{ cursor: 'pointer', color: 'blue' }}
-            onClick={() => navigate('/auth/login')}
-          >
+    <div style={layout}>
+      <div style={card}>
+        <h2 style={title}>Create Account</h2>
+        <p style={subtitle}>
+          Already have an account?{" "}
+          <span style={link} onClick={() => navigate("/auth/login")} role="button" onKeyDown={(e) => e.key === "Enter" && navigate("/auth/login")} tabIndex={0}>
             Sign In
           </span>
         </p>
 
-        {error && <div className="auth-error">{error}</div>}
-        {successMessage && (
-          <div className="auth-success" style={{
-            backgroundColor: '#d4edda',
-            color: '#155724',
-            padding: '12px',
-            borderRadius: '6px',
-            marginBottom: '16px',
-            border: '1px solid #c3e6cb'
-          }}>
-            {successMessage}
-          </div>
-        )}
+        {error && <div style={errStyle}>{error}</div>}
+        {successMessage && <div style={successStyle}>{successMessage}</div>}
 
-        <form onSubmit={handleSubmit(signupHandler)} className="auth-form">
-          <div className="form-fields">
-            <Input
-              label="Full Name"
-              type="text"
-              placeholder="Enter your full name"
-              className="auth-input"
-              error={errors.name?.message}
-              {...register('name', { required: 'Full name is required' })}
-            />
-
-            <Input
-              label="Email"
-              type="email"
-              placeholder="Enter your email"
-              className="auth-input"
-              error={errors.email?.message}
-              {...register('email', {
-                required: 'Email is required',
-                pattern: {
-                  value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                  message: 'Invalid email address',
-                },
-              })}
-            />
-
-            <Input
-              label="Password"
-              type="password"
-              placeholder="Enter your password"
-              className="auth-input"
-              error={errors.password?.message}
-              {...register('password', {
-                required: 'Password is required',
-                minLength: {
-                  value: 8,
-                  message: 'Password must be at least 8 characters',
-                },
-              })}
-            />
-          </div>
-
-          <Button type="submit" className="auth-button" disabled={isSubmitting}>
-            {isSubmitting ? 'Creating Account...' : 'Create Account'}
-          </Button>
-
-          <p className="auth-note" style={{ fontSize: '12px', marginTop: '10px' }}>
-            <strong>Note:</strong> After signing up, you'll receive a verification email.
-            You must click the link in that email to fully activate your account.
-          </p>
+        <form onSubmit={handleSubmit}>
+          <label style={labelStyle}>Full Name</label>
+          <input
+            type="text"
+            placeholder="Enter your full name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            style={inputStyle}
+            disabled={loading}
+          />
+          <label style={labelStyle}>Email</label>
+          <input
+            type="email"
+            placeholder="Enter your email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            style={inputStyle}
+            disabled={loading}
+          />
+          <label style={labelStyle}>Password (min 8 characters)</label>
+          <input
+            type="password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            style={inputStyle}
+            disabled={loading}
+          />
+          <button type="submit" style={btn} disabled={loading}>
+            {loading ? "Creating Account..." : "Create Account"}
+          </button>
         </form>
+
+        <p style={{ fontSize: "12px", marginTop: "16px", color: "#6b7280" }}>
+          After signing up you can log in and upload PDFs. Verification email can be sent from your account settings.
+        </p>
       </div>
     </div>
   );

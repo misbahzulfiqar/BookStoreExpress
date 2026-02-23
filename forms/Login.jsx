@@ -5,6 +5,7 @@ import Button from "../components/button";
 import Input from "../components/input";
 import { useDispatch } from "react-redux";
 import { useForm } from "react-hook-form";
+import authApi from "../services/authApi";
 //for forgot password
 
 function Login() {
@@ -21,16 +22,21 @@ function Login() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetStep, setResetStep] = useState(1); // 1: request, 2: verify token, 3: set new password
+  const [resetLink, setResetLink] = useState("");
+  const [resetUserId, setResetUserId] = useState("");
 
   const login = async (data) => {
     setError("");
     try {
-      // Frontend-only mock: accept any email/password and set user in Redux
-      const userData = { email: data.email, name: data.email?.split("@")[0] || "User" };
-      dispatch(authLogin(userData));
-      navigate("/");
+      const result = await authApi.login({ email: data.email, password: data.password });
+      if (result?.user) {
+        dispatch(authLogin(result.user));
+        navigate("/");
+      } else {
+        setError("Invalid response from server");
+      }
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Login failed");
     }
   };
 
@@ -40,14 +46,23 @@ function Login() {
       setError("Please enter your email address");
       return;
     }
-
     setError("");
     setResetMessage("");
     setIsResetting(true);
-
     try {
+      const data = await authApi.requestPasswordReset(resetEmail);
+      const url = data?.resetUrl;
+      if (url) {
+        try {
+          const u = new URL(url);
+          setResetToken(u.searchParams.get("token") || "");
+          setResetUserId(u.searchParams.get("userId") || "");
+        } catch (_) {}
+        setResetLink(url);
+      }
       setResetMessage(
-        "Demo mode: No email is sent. Use the login form with any email/password to sign in."
+        data?.message || "If an account exists, you will receive reset instructions. " +
+        (url ? "You can use the link below to reset your password now." : "")
       );
       setResetStep(2);
     } catch (err) {
@@ -67,7 +82,7 @@ function Login() {
     setResetStep(3);
   };
 
-  // Step 3: Set new password
+  // Step 3: Set new password - only used if we had token/userId in state (e.g. from manual entry)
   const setNewPasswordHandler = async () => {
     if (!newPassword) {
       setError("Please enter a new password");
@@ -81,32 +96,29 @@ function Login() {
       setError("Password must be at least 8 characters");
       return;
     }
-
+    if (!resetToken || !resetUserId) {
+      setError("Use the reset link from the email to set your new password.");
+      return;
+    }
     setError("");
     setIsResetting(true);
-
     try {
-      // Frontend-only: no backend update
-      setResetMessage(
-        "Demo: Password reset noted. You can now use the login form with any email/password."
-      );
+      await authApi.resetPassword({ token: resetToken, userId: resetUserId, newPassword });
+      setResetMessage("Password reset successful! Redirecting to login...");
       setTimeout(() => {
         setIsForgotPassword(false);
         setResetStep(1);
         setResetEmail("");
         setResetToken("");
+        setResetUserId("");
         setNewPassword("");
         setConfirmPassword("");
         setResetMessage("");
-      }, 3000);
+        navigate("/auth/login");
+      }, 2000);
     } catch (err) {
-      console.error("Password update error:", err);
-      if (err.code === 401) {
-        setError("Invalid or expired reset token. Please request a new one.");
-        setResetStep(1); // Go back to request step
-      } else {
-        setError("Failed to reset password. Please try again.");
-      }
+      setError(err.message || "Invalid or expired reset token.");
+      setResetStep(1);
     } finally {
       setIsResetting(false);
     }
@@ -118,6 +130,7 @@ function Login() {
     setResetStep(1);
     setResetEmail("");
     setResetToken("");
+    setResetLink("");
     setNewPassword("");
     setConfirmPassword("");
     setResetMessage("");
@@ -185,7 +198,7 @@ function Login() {
             >
               Don&apos;t have an account?
               <Link
-                to="/signup"
+                to="/auth/signup"
                 style={{
                   color: "var(--black)",
                   textDecoration: "underline",
@@ -405,62 +418,48 @@ function Login() {
               </div>
             )}
 
-            {/* Step 2: Enter reset token */}
+            {/* Step 2: Show reset link and option to set password here */}
             {resetStep === 2 && (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "12px",
-                }}
-              >
-                <p
-                  style={{
-                    fontSize: "13px",
-                    color: "#666",
-                    marginBottom: "10px",
-                  }}
-                >
-                  Check your email for a reset token and enter it below
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                <p style={{ fontSize: "13px", color: "#666", marginBottom: "10px" }}>
+                  {resetMessage}
                 </p>
-                <Input
-                  label="Reset Token"
-                  placeholder="Enter token from email"
-                  type="text"
-                  value={resetToken}
-                  onChange={(e) => setResetToken(e.target.value)}
-                  style={{
-                    padding: "10px",
-                    fontSize: "14px",
-                    borderRadius: "8px",
-                    border: `1px solid var(--dark-color)`,
-                    color: "var(--black)",
-                    backgroundColor: "white",
-                  }}
-                />
-                <div
-                  style={{ display: "flex", gap: "10px", marginTop: "10px" }}
-                >
-                  <Button
-                    type="button"
-                    onClick={verifyResetToken}
+                {resetLink && (
+                  <a
+                    href={resetLink}
                     style={{
-                      flex: 1,
-                      padding: "12px",
-                      fontSize: "16px",
-                      fontWeight: "600",
-                      backgroundColor: "var(--dark-color)",
-                      color: "white",
-                      borderRadius: "8px",
-                      cursor: "pointer",
-                      boxShadow: "0 3px 8px rgba(0,0,0,0.12)",
+                      fontSize: "13px",
+                      color: "#2563eb",
+                      wordBreak: "break-all",
+                      marginBottom: "8px",
                     }}
                   >
-                    Verify Token
-                  </Button>
-                  <Button
+                    Open reset password page
+                  </a>
+                )}
+                <div style={{ display: "flex", gap: "10px", marginTop: "10px", flexWrap: "wrap" }}>
+                  {resetToken && resetUserId ? (
+                    <button
+                      type="button"
+                      onClick={() => setResetStep(3)}
+                      style={{
+                        flex: 1,
+                        padding: "12px",
+                        fontSize: "16px",
+                        fontWeight: "600",
+                        backgroundColor: "var(--dark-color)",
+                        color: "white",
+                        borderRadius: "8px",
+                        cursor: "pointer",
+                        border: "none",
+                      }}
+                    >
+                      Set new password here
+                    </button>
+                  ) : null}
+                  <button
                     type="button"
-                    onClick={() => setResetStep(1)}
+                    onClick={resetForgotPassword}
                     style={{
                       flex: 1,
                       padding: "12px",
@@ -470,11 +469,11 @@ function Login() {
                       color: "white",
                       borderRadius: "8px",
                       cursor: "pointer",
-                      boxShadow: "0 3px 8px rgba(0,0,0,0.12)",
+                      border: "none",
                     }}
                   >
-                    Back
-                  </Button>
+                    Cancel
+                  </button>
                 </div>
               </div>
             )}
